@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ប្រព័ន្ធគ្រប់គ្រងមង្គលការ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Siemreap&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Siemreap', cursive; background-color: #f3f4f6; }
+    </style>
+</head>
+<body>
+
+    <!-- Main Container -->
+    <div id="app" class="min-h-screen p-4 md:p-8">
+        <!-- Navigation -->
+        <nav class="mb-6 flex gap-2 flex-wrap">
+            <button onclick="showView('admin')" class="bg-blue-600 text-white px-4 py-2 rounded">Admin</button>
+            <button onclick="showView('host')" class="bg-purple-600 text-white px-4 py-2 rounded">ម្ចាស់ការ</button>
+            <button onclick="showView('guest')" class="bg-green-600 text-white px-4 py-2 rounded">ភ្ញៀវ</button>
+        </nav>
+
+        <!-- Views -->
+        <div id="content"></div>
+    </div>
+
+    <script>
+        // Data Store
+        let state = JSON.parse(localStorage.getItem('weddingData')) || {
+            guests: [],
+            eventInfo: { qrUrl: '', name: 'មង្គលការ' }
+        };
+
+        function saveData() { localStorage.setItem('weddingData', JSON.stringify(state)); }
+
+        // Router
+        function showView(view) {
+            const container = document.getElementById('content');
+            if(view === 'admin') renderAdmin(container);
+            if(view === 'guest') renderGuest(container);
+            if(view === 'host') renderHost(container);
+        }
+
+        // --- ADMIN VIEW ---
+        function renderAdmin(el) {
+            el.innerHTML = `
+                <div class="bg-white p-6 rounded-lg shadow">
+                    <h2 class="text-2xl mb-4 font-bold">គ្រប់គ្រងភ្ញៀវ</h2>
+                    <input type="text" id="guestName" placeholder="ឈ្មោះភ្ញៀវ" class="w-full p-2 border mb-2">
+                    <input type="number" id="guestMoney" placeholder="ចំនួនលុយ" class="w-full p-2 border mb-2">
+                    <button onclick="addGuest()" class="bg-blue-500 text-white px-4 py-2 rounded w-full">បន្ថែមភ្ញៀវ</button>
+                    
+                    <table class="w-full mt-6 border-collapse">
+                        <thead><tr class="bg-gray-100"><th>ឈ្មោះ</th><th>លុយ</th><th>ស្ថានភាព</th><th>សកម្មភាព</th></tr></thead>
+                        <tbody id="guestTableBody"></tbody>
+                    </table>
+                </div>
+            `;
+            updateTable();
+        }
+
+        function addGuest() {
+            const name = document.getElementById('guestName').value;
+            const money = document.getElementById('guestMoney').value;
+            if(!name) return;
+            state.guests.push({ id: Date.now(), name, money, status: 'Approved' });
+            saveData();
+            updateTable();
+        }
+
+        function updateTable() {
+            const body = document.getElementById('guestTableBody');
+            if(!body) return;
+            body.innerHTML = state.guests.map(g => `
+                <tr class="border-b text-center">
+                    <td>${g.name}</td>
+                    <td>${g.money}$</td>
+                    <td>${g.status}</td>
+                    <td><button onclick="deleteGuest(${g.id})" class="text-red-500">លុប</button></td>
+                </tr>
+            `).join('');
+        }
+
+        // --- GUEST VIEW ---
+        function renderGuest(el) {
+            el.innerHTML = `
+                <div class="max-w-md mx-auto bg-white p-6 rounded-lg shadow">
+                    <h2 class="text-xl font-bold mb-4">ចុះឈ្មោះចូលរួម</h2>
+                    <input type="text" id="regName" placeholder="ឈ្មោះរបស់អ្នក" class="w-full p-2 border mb-2">
+                    <input type="number" id="regAmount" placeholder="ចំនួនលុយជូន" class="w-full p-2 border mb-2">
+                    <button onclick="registerGuest()" class="w-full bg-green-500 text-white p-2 rounded">ផ្ញើ</button>
+                </div>
+            `;
+        }
+
+        function registerGuest() {
+            const name = document.getElementById('regName').value;
+            const money = document.getElementById('regAmount').value;
+            state.guests.push({ id: Date.now(), name, money, status: 'Pending' });
+            saveData();
+            alert('ផ្ញើជោគជ័យ រង់ចាំការអនុម័ត');
+            showView('guest');
+        }
+
+        // --- HOST VIEW ---
+        function renderHost(el) {
+            const totalMoney = state.guests.reduce((sum, g) => sum + Number(g.money), 0);
+            el.innerHTML = `
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="bg-white p-4 rounded shadow">ស្ថិតិភ្ញៀវ: ${state.guests.length}</div>
+                    <div class="bg-white p-4 rounded shadow">លុយសរុប: ${totalMoney}$</div>
+                </div>
+                <button onclick="exportExcel()" class="bg-yellow-500 text-white px-4 py-2 rounded">ទាញយក Excel</button>
+            `;
+        }
+
+        function exportExcel() {
+            const ws = XLSX.utils.json_to_sheet(state.guests);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Guests");
+            XLSX.writeFile(wb, "GuestList.xlsx");
+        }
+
+        function deleteGuest(id) {
+            state.guests = state.guests.filter(g => g.id !== id);
+            saveData();
+            updateTable();
+        }
+
+        // Init
+        showView('admin');
+    </script>
+</body>
+</html>
